@@ -10,9 +10,9 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
-// Infraestructura disponible, todavía no integrada en la aplicación inicial.
 @Entity(tableName = "robots")
 data class RobotEntity(
     @PrimaryKey val id: String,
@@ -33,6 +33,12 @@ interface RobotDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertarTodos(robots: List<RobotEntity>)
+
+    @Transaction
+    suspend fun reemplazarTodos(robots: List<RobotEntity>) {
+        eliminarTodos()
+        insertarTodos(robots)
+    }
 }
 
 @Database(entities = [RobotEntity::class], version = 1, exportSchema = false)
@@ -40,10 +46,16 @@ abstract class RobotDatabase : RoomDatabase() {
     abstract fun robotDao(): RobotDao
 
     companion object {
-        @Volatile private var instance: RobotDatabase? = null
-        fun get(context: Context): RobotDatabase = instance ?: synchronized(this) {
-            instance ?: Room.databaseBuilder(context.applicationContext,
-                RobotDatabase::class.java, "robots.db").build().also { instance = it }
-        }
+        @Volatile
+        private var instance: RobotDatabase? = null
+
+        fun get(context: Context): RobotDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    RobotDatabase::class.java,
+                    "robots.db"
+                ).build().also { instance = it }
+            }
     }
 }
